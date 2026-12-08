@@ -14,6 +14,12 @@
   margin: 0;
   padding: 0;
 }
+/* A sent message's cards sit apart from the bubble above and the message
+   below. */
+.previews[data-sent]:not(:empty) {
+  margin-block: calc(var(--space-2) - var(--space-1))
+    calc(var(--space-4) - var(--space-1));
+}
 .previews:focus {
   outline: none;
 }
@@ -24,13 +30,6 @@ html[data-keyboard-navigation] .previews:focus-visible {
 }
 .previews:empty:focus-visible {
   min-height: var(--space-2);
-}
-.previews > * {
-  max-width: 100%;
-}
-/* The next card peeks past the edge, so the row reads as holding more. */
-.previews > :not(:only-child) {
-  max-width: calc(100% - var(--space-8));
 }
 .setup {
   display: flex;
