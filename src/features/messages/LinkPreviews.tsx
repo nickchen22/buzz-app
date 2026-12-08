@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
 } from "react";
 import { resolveMatch, type Contribution } from "../../plugins/contributions";
@@ -20,13 +19,9 @@ import type {
   LinkPreviewStatus,
 } from "../conversation/contracts";
 import { useTargetOpener } from "../conversation/opener";
-import { Button } from "../../shared/design-system/ui/Button";
 import { combineStatuses, linkPreviewStatus } from "./link-preview-status";
 import type { PreviewLink } from "./preview-links";
 import styles from "./LinkPreviews.module.css";
-
-/** A message shows this many cards before the rest fold behind one button. */
-export const FOLD_AFTER = 3;
 
 const none: readonly Contribution<LinkPreviewRenderer>[] = [];
 const noSubscribe = () => () => {};
@@ -130,7 +125,6 @@ export function LinkPreviews({
   registry,
   onOpenLink,
   settings,
-  className,
 }: {
   links: readonly PreviewLink[];
   /** Absent for a draft's links, which draw only renderers that set `drafts`. */
@@ -139,15 +133,12 @@ export function LinkPreviews({
   onOpenLink(url: string): boolean;
   /** Plugin Settings cards; without them, renderers that need setup draw no card. */
   settings?: LinkPreviewSettings | undefined;
-  /** Added to the group, for a host that bounds where the cards sit. */
-  className?: string | undefined;
 }) {
   const renderers = useSyncExternalStore(
     registry?.subscribe ?? noSubscribe,
     registry?.snapshot ?? noSnapshot,
     registry?.snapshot ?? noSnapshot,
   );
-  const [open, setOpen] = useState(false);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -235,21 +226,17 @@ export function LinkPreviews({
     root.focus({ preventScroll: true });
   });
   if (!registry || !matched.length) return null;
-  const shown = open ? cards : cards.slice(0, FOLD_AFTER);
-  const hidden = cards.length - shown.length;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group, not a form fieldset, is where focus lands when a setup card goes away.
     <div
       ref={container}
-      className={
-        className ? `${styles.previews} ${className}` : styles.previews
-      }
+      className={`${styles.previews} buzz-snap-row buzz-thin-scrollbar`}
       role="group"
       aria-label="Link previews"
       tabIndex={-1}
       data-link-previews={cards.length ? "" : undefined}
     >
-      {shown.map(({ url, at, renderer, status }) => {
+      {cards.map(({ url, at, renderer, status }) => {
         const key = contributionKey(renderer);
         const section = sectionOf.get(renderer);
         if (status === "needs-setup" && settings && section) {
@@ -296,18 +283,6 @@ export function LinkPreviews({
           </ContributionBoundary>
         );
       })}
-      {(hidden > 0 || (open && cards.length > FOLD_AFTER)) && (
-        <Button
-          variant="ghost"
-          size="sm"
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open
-            ? "Show fewer previews"
-            : `Show ${hidden} more ${hidden === 1 ? "preview" : "previews"}`}
-        </Button>
-      )}
     </div>
   );
 }

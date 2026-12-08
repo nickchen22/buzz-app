@@ -73,7 +73,7 @@ it("lets the lowest order claim a link ahead of the default card", () => {
   expect(screen.queryByText("web https://special.example/")).toBeNull();
 });
 
-it("folds past three cards and opens links through the host", () => {
+it("draws every link's card and opens links through the host", () => {
   const onOpenLink = vi.fn(() => true);
   const urls = [1, 2, 3, 4, 5].map((n) => `https://${n}.example/`);
   render(
@@ -84,15 +84,11 @@ it("folds past three cards and opens links through the host", () => {
       onOpenLink={onOpenLink}
     />,
   );
-  expect(screen.getAllByRole("button", { name: /^web/ })).toHaveLength(3);
-  fireEvent.click(screen.getByRole("button", { name: "Show 2 more previews" }));
   expect(screen.getAllByRole("button", { name: /^web/ })).toHaveLength(5);
   fireEvent.click(
     screen.getByRole("button", { name: "web https://5.example/" }),
   );
   expect(onOpenLink).toHaveBeenCalledWith("https://5.example/");
-  fireEvent.click(screen.getByRole("button", { name: "Show fewer previews" }));
-  expect(screen.getAllByRole("button", { name: /^web/ })).toHaveLength(3);
 });
 
 it("lets a card open its plugin's own target while its link opens as before", () => {
@@ -380,37 +376,6 @@ it("treats a status that throws as ready", () => {
     />,
   );
   expect(screen.getByText("tracker https://tracker.example/1")).toBeTruthy();
-});
-
-it("folds only the links that draw, and keeps folded links' status live", () => {
-  const state = provider("checking");
-  const urls = [1, 2, 3, 4].map((n) => `https://tracker.example/${n}`);
-  render(
-    <LinkPreviews
-      links={[...urls, "https://web.example/"].map((url) => ({ url }))}
-      messageId="m"
-      registry={reader([
-        withStatus(
-          entry("tracker", (url) => url.includes("tracker"), 0, card("t")),
-          state,
-        ),
-        entry("web", () => true, 100, card("web")),
-      ])}
-      onOpenLink={() => true}
-      settings={settingsWith()}
-    />,
-  );
-  expect(screen.getByText("web https://web.example/")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /more preview/ })).toBeNull();
-  act(() => state.set("needs-setup"));
-  expect(
-    screen.getAllByRole("button", { name: /^Set up Tracker/ }),
-  ).toHaveLength(3);
-  expect(screen.queryByText("web https://web.example/")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Show 2 more previews" }));
-  act(() => state.set("checking"));
-  expect(screen.queryAllByRole("button", { name: /^Set up/ })).toHaveLength(0);
-  expect(screen.getByText("web https://web.example/")).toBeTruthy();
 });
 
 it("draws the setup card again after a ready preview failed to render", () => {
