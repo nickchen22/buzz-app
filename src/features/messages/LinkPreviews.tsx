@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { resolveMatch, type Contribution } from "../../plugins/contributions";
@@ -14,6 +15,7 @@ import {
 import { LinkDismissContext } from "../conversation/LinkLabelContext";
 import type {
   ContributionReader,
+  LinkPreviewContent,
   LinkPreviewRenderer,
   LinkPreviewSettings,
   LinkPreviewStatus,
@@ -37,6 +39,7 @@ function LinkPreviewCard({
   renderer,
   open,
   dismiss,
+  report,
 }: {
   url: string;
   messageId: string | undefined;
@@ -44,9 +47,10 @@ function LinkPreviewCard({
   renderer: Contribution<LinkPreviewRenderer>;
   open(): boolean;
   dismiss: (() => Promise<void>) | undefined;
+  report(content: LinkPreviewContent): void;
 }) {
   const opener = useTargetOpener<LinkPreviewRenderer>(registry, renderer);
-  const props = { url, open, opener, dismiss };
+  const props = { url, open, opener, dismiss, report };
   if (renderer.drafts) {
     const Preview = renderer.component;
     return <Preview {...props} messageId={messageId} />;
@@ -204,6 +208,40 @@ export function LinkPreviews({
     if (status === "needs-setup" && !sectionOf.has(renderer)) return [];
     return [{ url, at, renderer, status }];
   });
+  const [contents, setContents] = useState<
+    ReadonlyMap<string, LinkPreviewContent>
+  >(() => new Map());
+  const reporters = useRef(
+    new Map<string, (content: LinkPreviewContent) => void>(),
+  );
+  const reporter = (id: string) => {
+    let report = reporters.current.get(id);
+    if (!report) {
+      report = (content) =>
+        setContents((all) =>
+          all.get(id) === content ? all : new Map(all).set(id, content),
+        );
+      reporters.current.set(id, report);
+    }
+    return report;
+  };
+  const shown = cards.map(({ url, renderer, status }) => {
+    const id = `${contributionKey(renderer)}:${url}`;
+    const content = status === "ready" ? contents.get(id) : undefined;
+    return { id, content: content ?? "found" };
+  });
+  // Links with nothing to read keep one card between them, and none beside a
+  // card that found something. A card still loading hides nothing.
+  const found = shown.some(({ content }) => content === "found");
+  const firstEmpty = shown.find(({ content }) => content === "empty");
+  const hidden = new Set(
+    shown
+      .filter(
+        ({ id, content }) =>
+          content === "empty" && (found || id !== firstEmpty?.id),
+      )
+      .map(({ id }) => id),
+  );
   const container = useRef<HTMLDivElement>(null);
   const focusLost = useRef(false);
   useLayoutEffect(() => {
@@ -259,29 +297,30 @@ export function LinkPreviews({
             />
           );
         }
+        const id = `${key}:${url}`;
         return (
-          <ContributionBoundary
-            key={`${key}:${url}`}
-            fallback={null}
-            resetIdentity={key}
-          >
-            <LinkPreviewCard
-              url={url}
-              messageId={messageId}
-              registry={registry}
-              renderer={renderer}
-              open={() =>
-                live.current && registry.snapshot().includes(renderer)
-                  ? onOpenLink(url)
-                  : false
-              }
-              dismiss={
-                dismissLink && at !== undefined
-                  ? () => dismissLink({ url, at })
-                  : undefined
-              }
-            />
-          </ContributionBoundary>
+          // Kept mounted while hidden, so the card goes on reporting.
+          <div key={id} hidden={hidden.has(id)}>
+            <ContributionBoundary fallback={null} resetIdentity={key}>
+              <LinkPreviewCard
+                url={url}
+                messageId={messageId}
+                registry={registry}
+                renderer={renderer}
+                open={() =>
+                  live.current && registry.snapshot().includes(renderer)
+                    ? onOpenLink(url)
+                    : false
+                }
+                dismiss={
+                  dismissLink && at !== undefined
+                    ? () => dismissLink({ url, at })
+                    : undefined
+                }
+                report={reporter(id)}
+              />
+            </ContributionBoundary>
+          </div>
         );
       })}
     </ScrollRow>
