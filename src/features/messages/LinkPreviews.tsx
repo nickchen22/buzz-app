@@ -19,6 +19,7 @@ import type {
   LinkPreviewStatus,
 } from "../conversation/contracts";
 import { useTargetOpener } from "../conversation/opener";
+import { useDragScroll } from "../../shared/design-system/useDragScroll";
 import { combineStatuses, linkPreviewStatus } from "./link-preview-status";
 import type { PreviewLink } from "./preview-links";
 import styles from "./LinkPreviews.module.css";
@@ -204,6 +205,7 @@ export function LinkPreviews({
     return [{ url, at, renderer, status }];
   });
   const container = useRef<HTMLDivElement>(null);
+  const drag = useDragScroll();
   const focusLost = useRef(false);
   useLayoutEffect(() => {
     if (!focusLost.current) return;
@@ -235,6 +237,7 @@ export function LinkPreviews({
       aria-label="Link previews"
       tabIndex={-1}
       data-link-previews={cards.length ? "" : undefined}
+      {...drag}
     >
       {cards.map(({ url, at, renderer, status }) => {
         const key = contributionKey(renderer);
